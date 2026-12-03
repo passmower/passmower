@@ -71,7 +71,9 @@ class OIDCClient {
             client_id: this.getClientId(),
             client_name: this.#clientName,
             clientNamespace: this.#clientNamespace,
-            client_secret: this.#clientSecret,
+            // A public client has none. #clientSecret is null until a Secret is
+            // read, and oidc-provider rejects a client_secret that is not a string.
+            client_secret: this.usesClientSecret() ? this.#clientSecret : undefined,
             grant_types: this.#grantTypes,
             token_endpoint_auth_method: this.#tokenEndpointAuthMethod,
             id_token_signed_response_alg: this.#idTokenSignedResponseAlg,
