@@ -208,6 +208,26 @@ describe('KubeOIDCClientOperator reconciliation', () => {
             expect(await provider.Client.find(idOf('app-upgraded'))).toBeTruthy()
         })
 
+        // An already-claimed client replayed into an empty Redis (a wipe, or a
+        // restart) only goes through ADDED: no claim, so no MODIFIED to upsert
+        // it. A public client has no secret, which used to skip the upsert (#373).
+        it('caches an already-claimed client in Redis when ADDED is replayed into an empty Redis', async () => {
+            const raw = publicClient('app-public-replay')
+            raw.status = {instance: 'test-passmower'}
+            adapter.seed('OIDCClient', raw)
+            adapter.secrets.set('apps/oidc-client-app-public-replay-owner-secrets', {
+                data: {OIDC_CLIENT_ID: idOf('app-public-replay')},
+                metadata: {},
+            })
+            await clientRedis().destroy(idOf('app-public-replay'))
+
+            await adapter.fireWatch('ADDED', 'OIDCClient', 'app-public-replay')
+
+            expect(await clientRedis().find(idOf('app-public-replay'))).toBeTruthy()
+            const configured = await provider.Client.find(idOf('app-public-replay'))
+            expect(configured.tokenEndpointAuthMethod).toBe('none')
+        })
+
         it('generates a secret when the client switches to a confidential method', async () => {
             adapter.seed('OIDCClient', publicClient('app-switch'))
             await adapter.fireWatch('ADDED', 'OIDCClient', 'app-switch')
