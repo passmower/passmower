@@ -79,7 +79,9 @@ export class KubeOIDCClientOperator {
                 await this.redisAdapter.destroy(OIDCClient.getClientId())
                 await this.#reportReady(OIDCClient, 'Disabled', 'Client is disabled and absent from Redis')
             } else {
-                if (OIDCClient.hasSecret()) {
+                // A public client has no secret to wait for. Skipping it here
+                // left it out of Redis after every wipe or restart (#373).
+                if (OIDCClient.hasSecret() || !OIDCClient.usesClientSecret()) {
                     await this.redisAdapter.upsert(OIDCClient.getClientId(), OIDCClient.toRedis())
                 }
                 await this.#reportReady(OIDCClient, 'Reconciled', 'Client reconciliation completed successfully')
